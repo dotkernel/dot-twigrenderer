@@ -38,9 +38,9 @@ class NavigationExtension extends AbstractExtension
         return $this->navigationRenderer->htmlAttributes($page->getAttributes());
     }
 
-    public function renderMenu(NavigationContainer|string $container): string
+    public function renderMenu(NavigationContainer|string $container, string $template = ''): string
     {
-        return $this->navigationRenderer->render($container, '');
+        return $this->navigationRenderer->render($container, $template);
     }
 
     public function renderMenuPartial(

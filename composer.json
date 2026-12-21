@@ -16,21 +16,21 @@
         }
     ],
     "require": {
-        "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
-        "dotkernel/dot-authorization": "^3.4.1",
-        "dotkernel/dot-flashmessenger": "^3.4.2",
-        "dotkernel/dot-navigation": "^3.5.1",
-        "laminas/laminas-authentication": "^2.16",
-        "laminas/laminas-form": "^3.19.1",
-        "laminas/laminas-view": "^2.33",
-        "laminas/laminas-servicemanager": "^3.22.1",
-        "mezzio/mezzio-twigrenderer": "^2.15"
+        "php": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0",
+        "dotkernel/dot-authorization": "^3.9",
+        "dotkernel/dot-flashmessenger": "^4.0",
+        "dotkernel/dot-navigation": "^5.0",
+        "laminas/laminas-authentication": "^2.21",
+        "laminas/laminas-form": "^3.25",
+        "laminas/laminas-servicemanager": "^3.25",
+        "laminas/laminas-view": "^2.45",
+        "mezzio/mezzio-twigrenderer": "^2.21"
     },
     "require-dev": {
         "laminas/laminas-coding-standard": "^3.0",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
-        "phpunit/phpunit": "^10.5.7"
+        "phpunit/phpunit": "^12.5.22"
     },
     "autoload": {
         "psr-4": {
