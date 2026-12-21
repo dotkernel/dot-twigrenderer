@@ -2,11 +2,30 @@ docs_dir: docs/book
 site_dir: docs/html
 extra:
   project: Packages
-  current_version: v3
+  current_version: v4
   versions:
+    - v4
     - v3
 nav:
   - Home: index.md
+  - v4:
+      - Overview: v4/overview.md
+      - Installation: v4/installation.md
+      - Configuration: v4/configuration.md
+      - Usage: v4/usage.md
+      - Upgrading: v4/upgrading.md
+      - "Examples Overview": v4/examples.md
+      - Reference:
+          - "Inject using a factory": v4/usage/factory.md
+          - "Inject using dot-dependency-injection": v4/usage/injection.md
+      - Examples:
+          - "Authentication Extension": v4/examples/example-authentication-ext.md
+          - "Authorization Extension": v4/examples/example-authorization-ext.md
+          - "Date Extension": v4/examples/example-date-ext.md
+          - "Flash Messenger Extension": v4/examples/example-flash-messenger-ext.md
+          - "Form Elements Extension": v4/examples/example-form-elements-ext.md
+          - "Navigation Extension": v4/examples/example-navigation-ext.md
+          - "Translation Extension": v4/examples/example-translation-ext.md
   - v3:
       - Overview: v3/overview.md
       - Installation: v3/installation.md
@@ -18,7 +37,7 @@ nav:
           - "Inject using dot-annotated-services": v3/usage/injection.md
       - Examples:
           - "Authentication Extension": v3/examples/example-authentication-ext.md
-          - "Authentication Extension": v3/examples/example-authorization-ext.md
+          - "Authorization Extension": v3/examples/example-authorization-ext.md
           - "Date Extension": v3/examples/example-date-ext.md
           - "Flash Messenger Extension": v3/examples/example-flash-messenger-ext.md
           - "Form Elements Extension": v3/examples/example-form-elements-ext.md

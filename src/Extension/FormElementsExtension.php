@@ -41,6 +41,7 @@ use Twig\TwigTest;
 
 class FormElementsExtension extends AbstractExtension
 {
+    /** @var array<non-empty-string, class-string> */
     protected array $formElements = [
         'Button'         => Button::class,
         'Captcha'        => Captcha::class,
@@ -76,11 +77,9 @@ class FormElementsExtension extends AbstractExtension
         'Week'           => Week::class,
     ];
 
-    public function getName(): string
-    {
-        return 'dot-form';
-    }
-
+    /**
+     * @return list<TwigTest>
+     */
     public function getTests(): array
     {
         $tests = [];

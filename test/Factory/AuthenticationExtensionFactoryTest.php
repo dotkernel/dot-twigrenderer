@@ -6,62 +6,46 @@ namespace DotTest\Twig\Factory;
 
 use Dot\Twig\Extension\AuthenticationExtension;
 use Dot\Twig\Factory\AuthenticationExtensionFactory;
+use DotTest\Twig\Fixture\InMemoryContainer;
+use Exception;
+use Laminas\Authentication\AuthenticationService;
 use Laminas\Authentication\AuthenticationServiceInterface;
-use PHPUnit\Framework\MockObject\Exception;
-use PHPUnit\Framework\MockObject\MockObject;
+use Laminas\Authentication\Storage\NonPersistent;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerExceptionInterface;
-use Psr\Container\ContainerInterface;
-use Psr\Container\NotFoundExceptionInterface;
+use stdClass;
 
 use function sprintf;
 
 class AuthenticationExtensionFactoryTest extends TestCase
 {
-    private ContainerInterface|MockObject $container;
-
-    /**
-     * @throws Exception
-     */
-    protected function setUp(): void
+    public function testWillNotInstantiateWithoutDependency(): void
     {
-        $this->container = $this->createMock(ContainerInterface::class);
-    }
-
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
-    public function testWillNotInstantiateWithoutInterface(): void
-    {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with(AuthenticationServiceInterface::class)
-            ->willReturn(false);
+        $this->expectException(Exception::class);
         $this->expectExceptionMessage(sprintf('Unable to find %s', AuthenticationServiceInterface::class));
-        (new AuthenticationExtensionFactory())($this->container);
+
+        (new AuthenticationExtensionFactory())(new InMemoryContainer());
     }
 
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     * @throws Exception
-     */
-    public function testWillInstantiateWithInterface(): void
+    public function testWillNotInstantiateWithWrongDependencyType(): void
     {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with(AuthenticationServiceInterface::class)
-            ->willReturn(true);
+        $container = new InMemoryContainer([
+            AuthenticationServiceInterface::class => new stdClass(),
+        ]);
 
-        $interface = $this->createMock(AuthenticationServiceInterface::class);
-        $this->container->method('get')
-            ->willReturnMap([
-                [AuthenticationServiceInterface::class, $interface],
-            ]);
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage(sprintf('Unable to find %s', AuthenticationServiceInterface::class));
 
-        $factory = (new AuthenticationExtensionFactory())($this->container);
+        (new AuthenticationExtensionFactory())($container);
+    }
 
-        $this->assertSame(AuthenticationExtension::class, $factory::class);
+    public function testWillInstantiateWithDependency(): void
+    {
+        $container = new InMemoryContainer([
+            AuthenticationServiceInterface::class => new AuthenticationService(new NonPersistent()),
+        ]);
+
+        $extension = (new AuthenticationExtensionFactory())($container);
+
+        $this->assertSame(AuthenticationExtension::class, $extension::class);
     }
 }

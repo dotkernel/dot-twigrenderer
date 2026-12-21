@@ -20,7 +20,7 @@ use function substr;
 
 class DateExtension extends AbstractExtension
 {
-    public static array $units = [
+    private const UNITS = [
         'y' => 'year',
         'm' => 'month',
         'd' => 'day',
@@ -29,6 +29,9 @@ class DateExtension extends AbstractExtension
         's' => 'second',
     ];
 
+    /**
+     * @return list<TwigFilter>
+     */
     public function getFilters(): array
     {
         return [
@@ -37,8 +40,10 @@ class DateExtension extends AbstractExtension
     }
 
     /**
-     * Filters for converting dates to a time ago string like Facebook and Twitter has.
-     * If none given, the current time will be used.
+     * Returns the difference between two dates as text, for example "2 days ago" or "in 3 hours".
+     *
+     * The text uses the largest unit that is not zero. When $now is null, the current time is used.
+     * When the two dates are equal to the second, the result is an empty string.
      *
      * @throws Exception
      */
@@ -62,7 +67,7 @@ class DateExtension extends AbstractExtension
         $diff = $date->diff($now);
 
         // Check for each interval if it appears in the $diff object.
-        foreach (self::$units as $attribute => $unit) {
+        foreach (self::UNITS as $attribute => $unit) {
             $count = $diff->$attribute;
 
             if (0 !== $count) {
@@ -107,7 +112,7 @@ class DateExtension extends AbstractExtension
         }
     }
 
-    public function getPluralizedInterval(mixed $count, int $invert, string $unit): string
+    public function getPluralizedInterval(int $count, int $invert, string $unit): string
     {
         if (1 !== $count) {
             $unit .= 's';

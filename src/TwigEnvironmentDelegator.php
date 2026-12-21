@@ -24,33 +24,38 @@ use function class_exists;
 
 class TwigEnvironmentDelegator
 {
+    /**
+     * Adds the Laminas view helpers and the Dotkernel extensions to the Twig environment.
+     *
+     * @param callable(): Environment $callback
+     * @param array<string, mixed>|null $options
+     */
     public function __invoke(
         ContainerInterface $container,
         string $name,
         callable $callback,
         ?array $options = null
     ): Environment {
-        /** @var Environment $environment */
         $environment = $callback();
 
-        //add the laminas view helpers to twig
+        // An undefined Twig function calls the Laminas view helper with the same name.
         /** @var HelperPluginManager $viewHelperManager */
         $viewHelperManager = $container->get('ViewHelperManager');
-        $zfRenderer        = new PhpRenderer();
-        $zfRenderer->setHelperPluginManager($viewHelperManager);
+        $phpRenderer       = new PhpRenderer();
+        $phpRenderer->setHelperPluginManager($viewHelperManager);
         $environment->registerUndefinedFunctionCallback(
-            function ($name) use ($viewHelperManager, $zfRenderer) {
+            static function (string $name) use ($viewHelperManager, $phpRenderer): TwigFunction|false {
                 if (! $viewHelperManager->has($name)) {
                     return false;
                 }
 
-                $callable = [$zfRenderer->plugin($name), '__invoke'];
+                $callable = [$phpRenderer->plugin($name), '__invoke'];
                 $options  = ['is_safe' => ['html']];
                 return new TwigFunction($name, $callable, $options);
             }
         );
 
-        //add our default extensions, if dependencies are present
+        // Add each extension only when the container has its dependency.
         if ($container->has(AuthenticationServiceInterface::class)) {
             $environment->addExtension($container->get(AuthenticationExtension::class));
         }
@@ -67,6 +72,7 @@ class TwigEnvironmentDelegator
             $environment->addExtension($container->get(FlashMessengerExtension::class));
         }
 
+        // laminas-form is a requirement now. The check stays, so that the requirement can become optional.
         if (class_exists(Form::class)) {
             $environment->addExtension($container->get(FormElementsExtension::class));
         }

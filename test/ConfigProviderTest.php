@@ -4,70 +4,81 @@ declare(strict_types=1);
 
 namespace DotTest\Twig;
 
-use Dot\FlashMessenger\View\FlashMessengerRenderer;
-use Dot\Navigation\View\NavigationRenderer;
 use Dot\Twig\ConfigProvider;
 use Dot\Twig\Extension\AuthenticationExtension;
 use Dot\Twig\Extension\AuthorizationExtension;
+use Dot\Twig\Extension\DateExtension;
 use Dot\Twig\Extension\FlashMessengerExtension;
 use Dot\Twig\Extension\FormElementsExtension;
 use Dot\Twig\Extension\NavigationExtension;
+use Dot\Twig\Extension\TranslationExtension;
+use Dot\Twig\TwigEnvironmentDelegator;
 use Laminas\Authentication\AuthenticationServiceInterface;
 use Laminas\View\HelperPluginManager;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
 
+use function array_keys;
+use function class_exists;
+
 class ConfigProviderTest extends TestCase
 {
-    protected array $config;
+    /** @var array<string, mixed> */
+    private array $config;
 
     protected function setUp(): void
     {
         $this->config = (new ConfigProvider())();
     }
 
-    public function testHasDependencies(): void
+    public function testHasDependenciesAndViewHelpers(): void
     {
-        $this->assertArrayHasKey('dependencies', $this->config);
+        $this->assertSame(['dependencies', 'view_helpers'], array_keys($this->config));
+        $this->assertSame([], $this->config['view_helpers']);
     }
 
-    public function testDependenciesHasFactories(): void
+    public function testDependencyKeys(): void
     {
-        $this->assertArrayHasKey('factories', $this->config['dependencies']);
-        $this->assertArrayHasKey(HelperPluginManager::class, $this->config['dependencies']['factories']);
-        $this->assertArrayHasKey(AuthenticationExtension::class, $this->config['dependencies']['factories']);
-        $this->assertArrayHasKey(AuthorizationExtension::class, $this->config['dependencies']['factories']);
-        $this->assertArrayHasKey(NavigationExtension::class, $this->config['dependencies']['factories']);
-        $this->assertArrayHasKey(FlashMessengerExtension::class, $this->config['dependencies']['factories']);
-        $this->assertArrayHasKey(FormElementsExtension::class, $this->config['dependencies']['factories']);
+        $dependencies = (new ConfigProvider())->getDependencyConfig();
+
+        $this->assertSame(['factories', 'delegators', 'aliases'], array_keys($dependencies));
+        $this->assertArrayNotHasKey('lazy_services', $dependencies);
     }
 
-    public function testDependenciesHasAliases(): void
+    public function testFactories(): void
     {
-        $this->assertArrayHasKey('aliases', $this->config['dependencies']);
-        $this->assertArrayHasKey('ViewHelperManager', $this->config['dependencies']['aliases']);
-        $this->assertArrayHasKey(AuthenticationServiceInterface::class, $this->config['dependencies']['aliases']);
+        $factories = (new ConfigProvider())->getDependencyConfig()['factories'];
+
+        foreach (
+            [
+                HelperPluginManager::class,
+                AuthenticationExtension::class,
+                AuthorizationExtension::class,
+                DateExtension::class,
+                FlashMessengerExtension::class,
+                FormElementsExtension::class,
+                NavigationExtension::class,
+                TranslationExtension::class,
+            ] as $service
+        ) {
+            $this->assertArrayHasKey($service, $factories);
+            $this->assertTrue(class_exists($factories[$service]), $factories[$service]);
+        }
+        $this->assertCount(8, $factories);
     }
 
-    public function testDependenciesHasLazyServices(): void
+    public function testDelegators(): void
     {
-        $this->assertArrayHasKey('lazy_services', $this->config['dependencies']);
-        $this->assertArrayHasKey('class_map', $this->config['dependencies']['lazy_services']);
-        $this->assertArrayHasKey(
-            NavigationRenderer::class,
-            $this->config['dependencies']['lazy_services']['class_map']
-        );
-        $this->assertArrayHasKey(
-            FlashMessengerRenderer::class,
-            $this->config['dependencies']['lazy_services']['class_map']
-        );
+        $delegators = (new ConfigProvider())->getDependencyConfig()['delegators'];
+
+        $this->assertSame([Environment::class => [TwigEnvironmentDelegator::class]], $delegators);
     }
 
-    public function testDependenciesHasDelegators(): void
+    public function testAliases(): void
     {
-        $this->assertArrayHasKey('delegators', $this->config['dependencies']);
-        $this->assertArrayHasKey(Environment::class, $this->config['dependencies']['delegators']);
-        $this->assertArrayHasKey(FlashMessengerRenderer::class, $this->config['dependencies']['delegators']);
-        $this->assertArrayHasKey(NavigationRenderer::class, $this->config['dependencies']['delegators']);
+        $aliases = (new ConfigProvider())->getDependencyConfig()['aliases'];
+
+        $this->assertSame(['ViewHelperManager' => HelperPluginManager::class], $aliases);
+        $this->assertArrayNotHasKey(AuthenticationServiceInterface::class, $aliases);
     }
 }

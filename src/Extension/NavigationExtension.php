@@ -19,11 +19,9 @@ class NavigationExtension extends AbstractExtension
         $this->navigationRenderer = $navigationRenderer;
     }
 
-    public function getName(): string
-    {
-        return 'dot-navigation';
-    }
-
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [
@@ -38,11 +36,19 @@ class NavigationExtension extends AbstractExtension
         return $this->navigationRenderer->htmlAttributes($page->getAttributes());
     }
 
-    public function renderMenu(NavigationContainer|string $container): string
+    /**
+     * Renders the navigation container with the template.
+     *
+     * @param array<non-empty-string, mixed> $params
+     */
+    public function renderMenu(NavigationContainer|string $container, string $template, array $params = []): string
     {
-        return $this->navigationRenderer->render($container, '');
+        return $this->navigationRenderer->render($container, $template, $params);
     }
 
+    /**
+     * @param array<non-empty-string, mixed> $params
+     */
     public function renderMenuPartial(
         NavigationContainer|string $container,
         string $partial,

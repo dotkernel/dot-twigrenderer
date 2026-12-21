@@ -4,21 +4,27 @@ declare(strict_types=1);
 
 namespace Dot\Twig\Extension\Translation;
 
+use Twig\Attribute\YieldReady;
 use Twig\Compiler;
 use Twig\Node\Expression\AbstractExpression;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\FilterExpression;
-use Twig\Node\Expression\NameExpression;
-use Twig\Node\Expression\TempNameExpression;
+use Twig\Node\Expression\Variable\ContextVariable;
 use Twig\Node\Node;
 use Twig\Node\PrintNode;
+use Twig\Node\TextNode;
 
 use function array_merge;
-use function count;
 use function sprintf;
 use function str_replace;
 use function trim;
 
+/**
+ * Compiles the "trans" tag to a call to gettext(), or to ngettext() for the plural form.
+ *
+ * Variables in the text become "%name%" placeholders. The compiled code replaces them with strtr().
+ */
+#[YieldReady]
 class TransNode extends Node
 {
     public function __construct(
@@ -26,8 +32,7 @@ class TransNode extends Node
         ?Node $plural = null,
         ?AbstractExpression $count = null,
         ?Node $notes = null,
-        int $lineno = 0,
-        ?string $tag = null
+        int $lineno = 0
     ) {
         $nodes = ['body' => $body];
         if (null !== $count) {
@@ -40,130 +45,88 @@ class TransNode extends Node
             $nodes['notes'] = $notes;
         }
 
-        parent::__construct($nodes, [], $lineno, $tag);
+        parent::__construct($nodes, [], $lineno);
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function compile(Compiler $compiler)
+    public function compile(Compiler $compiler): void
     {
         $compiler->addDebugInfo($this);
-        $msg1 = '';
 
         [$msg, $vars] = $this->compileString($this->getNode('body'));
-
-        if ($this->hasNode('plural')) {
+        $plural       = $this->hasNode('plural') && $this->hasNode('count');
+        $msg1         = null;
+        if ($plural) {
             [$msg1, $vars1] = $this->compileString($this->getNode('plural'));
-
-            $vars = array_merge($vars, $vars1);
+            $vars           = array_merge($vars, $vars1);
         }
 
-        $function = $this->getTransFunction($this->hasNode('plural'));
-
         if ($this->hasNode('notes')) {
-            $message = trim($this->getNode('notes')->getAttribute('data'));
-
-            // line breaks are not allowed cause we want a single line comment
-            $message = str_replace(["\n", "\r"], ' ', $message);
+            /*
+             * The notes go into a single-line PHP comment. Remove the line breaks.
+             * Also split the PHP closing tag, because that tag ends a single-line comment
+             * and the compiled template then becomes invalid.
+             */
+            $message = str_replace(
+                ["\n", "\r", '?>'],
+                [' ', ' ', '? >'],
+                trim($this->getNode('notes')->getAttribute('data'))
+            );
             $compiler->write("// notes: {$message}\n");
         }
 
-        if ($vars) {
-            $compiler
-                ->write('echo strtr(' . $function . '(')
-                ->subcompile($msg);
+        $compiler->write('yield ');
+        if ($vars !== []) {
+            $compiler->raw('strtr(');
+        }
+        $compiler->raw($plural ? 'ngettext(' : 'gettext(')->subcompile($msg);
+        if ($plural && $msg1 !== null) {
+            $compiler->raw(', ')->subcompile($msg1)->raw(', abs(')->subcompile($this->getNode('count'))->raw(')');
+        }
+        $compiler->raw(')');
 
-            if ($this->hasNode('plural')) {
-                $compiler
-                    ->raw(', ')
-                    ->subcompile($msg1)
-                    ->raw(', abs(')
-                    ->subcompile($this->hasNode('count') ? $this->getNode('count') : null)
-                    ->raw(')');
-            }
-
-            $compiler->raw('), array(');
-
+        if ($vars !== []) {
+            $compiler->raw(', [');
             foreach ($vars as $var) {
-                if ('count' === $var->getAttribute('name')) {
-                    $compiler
-                        ->string('%count%')
-                        ->raw(' => abs(')
-                        ->subcompile($this->hasNode('count') ? $this->getNode('count') : null)
-                        ->raw('), ');
+                $name = $var->getAttribute('name');
+                $compiler->string('%' . $name . '%')->raw(' => ');
+                if ($name === 'count' && $this->hasNode('count')) {
+                    $compiler->raw('abs(')->subcompile($this->getNode('count'))->raw(')');
                 } else {
-                    $compiler
-                        ->string('%' . $var->getAttribute('name') . '%')
-                        ->raw(' => ')
-                        ->subcompile($var)
-                        ->raw(', ');
+                    $compiler->subcompile($var);
                 }
+                $compiler->raw(', ');
             }
-
-            $compiler->raw("));\n");
-        } else {
-            $compiler
-                ->write('echo ' . $function . '(')
-                ->subcompile($msg);
-
-            if ($this->hasNode('plural')) {
-                $compiler
-                    ->raw(', ')
-                    ->subcompile($msg1)
-                    ->raw(', abs(')
-                    ->subcompile($this->hasNode('count') ? $this->getNode('count') : null)
-                    ->raw(')');
-            }
-
-            $compiler->raw(");\n");
+            $compiler->raw('])');
         }
-    }
-
-    protected function compileString(Node $body): array
-    {
-        if (
-            $body instanceof NameExpression ||
-            $body instanceof ConstantExpression ||
-            $body instanceof TempNameExpression
-        ) {
-            return [$body, []];
-        }
-
-        $vars = [];
-        if (count($body)) {
-            $msg = '';
-
-            /** @var Node $node */
-            foreach ($body as $node) {
-                if ($node::class === Node::class && $node->getNode("0") instanceof TempNameExpression) {
-                    $node = $node->getNode("1");
-                }
-
-                if ($node instanceof PrintNode) {
-                    $n = $node->getNode('expr');
-                    while ($n instanceof FilterExpression) {
-                        $n = $n->getNode('node');
-                    }
-                    $msg   .= sprintf('%%%s%%', $n->getAttribute('name'));
-                    $vars[] = new NameExpression($n->getAttribute('name'), $n->getTemplateLine());
-                } else {
-                    $msg .= $node->getAttribute('data');
-                }
-            }
-        } else {
-            $msg = $body->getAttribute('data');
-        }
-
-        return [new Node([new ConstantExpression(trim($msg), $body->getTemplateLine())]), $vars];
+        $compiler->raw(";\n");
     }
 
     /**
-     * @param bool $plural Return plural or singular function to use
-     * @return string
+     * @return array{0: Node, 1: list<ContextVariable>}
      */
-    protected function getTransFunction($plural)
+    protected function compileString(Node $body): array
     {
-        return $plural ? 'ngettext' : 'gettext';
+        if ($body instanceof AbstractExpression) {
+            return [$body, []];
+        }
+
+        $vars  = [];
+        $msg   = '';
+        $nodes = $body instanceof TextNode ? [$body] : $body;
+        foreach ($nodes as $node) {
+            if ($node instanceof PrintNode) {
+                $n = $node->getNode('expr');
+                while ($n instanceof FilterExpression) {
+                    $n = $n->getNode('node');
+                }
+                $name   = $n->getAttribute('name');
+                $msg   .= sprintf('%%%s%%', $name);
+                $vars[] = new ContextVariable($name, $n->getTemplateLine());
+            } elseif ($node instanceof TextNode) {
+                $msg .= $node->getAttribute('data');
+            }
+        }
+
+        return [new ConstantExpression(trim($msg), $body->getTemplateLine()), $vars];
     }
 }
