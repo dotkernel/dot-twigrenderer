@@ -45,7 +45,16 @@ class NavigationExtensionTest extends TestCase
 
     public function testRenderMenu(): void
     {
-        $this->assertIsString($this->extension->renderMenu(new NavigationContainer()));
+        $container = new NavigationContainer();
+        $renderer  = $this->createMock(RendererInterface::class);
+        $renderer->expects($this->once())
+            ->method('render')
+            ->with($container, 'navigation::menu')
+            ->willReturn('<nav></nav>');
+
+        $extension = new NavigationExtension($renderer);
+
+        $this->assertSame('<nav></nav>', $extension->renderMenu($container, 'navigation::menu'));
     }
 
     public function testRenderMenuPartial(): void
