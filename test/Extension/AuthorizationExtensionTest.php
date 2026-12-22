@@ -6,32 +6,39 @@ namespace DotTest\Twig\Extension;
 
 use Dot\Authorization\AuthorizationInterface;
 use Dot\Twig\Extension\AuthorizationExtension;
-use PHPUnit\Framework\MockObject\Exception;
 use PHPUnit\Framework\TestCase;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 use Twig\TwigFunction;
+
+use function array_map;
 
 class AuthorizationExtensionTest extends TestCase
 {
-    private AuthorizationExtension $extension;
-
-    /**
-     * @throws Exception
-     */
-    protected function setUp(): void
+    public function testFunctionNames(): void
     {
-        $interfaceMock   = $this->createMock(AuthorizationInterface::class);
-        $this->extension = new AuthorizationExtension($interfaceMock);
+        $extension = new AuthorizationExtension($this->createStub(AuthorizationInterface::class));
+
+        $names = array_map(
+            static fn (TwigFunction $function): string => $function->getName(),
+            $extension->getFunctions()
+        );
+
+        $this->assertSame(['isGranted'], $names);
     }
 
-    public function testCreate(): void
+    public function testIsGrantedCallsAuthorization(): void
     {
-        $this->assertSame(AuthorizationExtension::class, $this->extension::class);
-    }
+        $authorization = $this->createMock(AuthorizationInterface::class);
+        $authorization->expects($this->exactly(2))
+            ->method('isGranted')
+            ->willReturnCallback(static fn (string $permission): bool => $permission === 'admin');
 
-    public function testFunctions(): void
-    {
-        foreach ($this->extension->getFunctions() as $function) {
-            $this->assertInstanceOf(TwigFunction::class, $function);
-        }
+        $twig = new Environment(new ArrayLoader([
+            'test' => "{% if isGranted('admin') %}yes{% endif %}|{% if isGranted('other') %}yes{% else %}no{% endif %}",
+        ]));
+        $twig->addExtension(new AuthorizationExtension($authorization));
+
+        $this->assertSame('yes|no', $twig->render('test'));
     }
 }

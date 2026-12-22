@@ -7,62 +7,43 @@ namespace DotTest\Twig\Factory;
 use Dot\Navigation\View\RendererInterface;
 use Dot\Twig\Extension\NavigationExtension;
 use Dot\Twig\Factory\NavigationExtensionFactory;
-use PHPUnit\Framework\MockObject\Exception;
-use PHPUnit\Framework\MockObject\MockObject;
+use DotTest\Twig\Fixture\InMemoryContainer;
+use Exception;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerExceptionInterface;
-use Psr\Container\ContainerInterface;
-use Psr\Container\NotFoundExceptionInterface;
+use stdClass;
 
 use function sprintf;
 
 class NavigationExtensionFactoryTest extends TestCase
 {
-    private ContainerInterface|MockObject $container;
-
-    /**
-     * @throws Exception
-     */
-    protected function setUp(): void
+    public function testWillNotInstantiateWithoutDependency(): void
     {
-        $this->container = $this->createMock(ContainerInterface::class);
-    }
-
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
-    public function testWillNotInstantiateWithoutInterface(): void
-    {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with(RendererInterface::class)
-            ->willReturn(false);
-
+        $this->expectException(Exception::class);
         $this->expectExceptionMessage(sprintf('Unable to find %s', RendererInterface::class));
-        (new NavigationExtensionFactory())($this->container);
+
+        (new NavigationExtensionFactory())(new InMemoryContainer());
     }
 
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     * @throws Exception
-     */
-    public function testWillInstantiateWithInterface(): void
+    public function testWillNotInstantiateWithWrongDependencyType(): void
     {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with(RendererInterface::class)
-            ->willReturn(true);
+        $container = new InMemoryContainer([
+            RendererInterface::class => new stdClass(),
+        ]);
 
-        $interface = $this->createMock(RendererInterface::class);
-        $this->container->method('get')
-            ->willReturnMap([
-                [RendererInterface::class, $interface],
-            ]);
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage(sprintf('Unable to find %s', RendererInterface::class));
 
-        $factory = (new NavigationExtensionFactory())($this->container);
+        (new NavigationExtensionFactory())($container);
+    }
 
-        $this->assertSame(NavigationExtension::class, $factory::class);
+    public function testWillInstantiateWithDependency(): void
+    {
+        $container = new InMemoryContainer([
+            RendererInterface::class => $this->createStub(RendererInterface::class),
+        ]);
+
+        $extension = (new NavigationExtensionFactory())($container);
+
+        $this->assertSame(NavigationExtension::class, $extension::class);
     }
 }

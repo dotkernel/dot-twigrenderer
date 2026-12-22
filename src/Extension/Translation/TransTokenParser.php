@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Dot\Twig\Extension\Translation;
 
 use Twig\Error\SyntaxError;
-use Twig\Node\Expression\NameExpression;
+use Twig\Node\Expression\Variable\ContextVariable;
 use Twig\Node\Node;
 use Twig\Node\PrintNode;
 use Twig\Node\TextNode;
@@ -23,14 +23,14 @@ class TransTokenParser extends AbstractTokenParser
         $notes  = null;
 
         if (! $stream->test(Token::BLOCK_END_TYPE)) {
-            $body = $this->parser->getExpressionParser()->parseExpression();
+            $body = $this->parser->parseExpression();
         } else {
             $stream->expect(Token::BLOCK_END_TYPE);
             $body = $this->parser->subparse([$this, 'decideForFork']);
             $next = $stream->next()->getValue();
 
             if ('plural' === $next) {
-                $count = $this->parser->getExpressionParser()->parseExpression();
+                $count = $this->parser->parseExpression();
                 $stream->expect(Token::BLOCK_END_TYPE);
                 $plural = $this->parser->subparse([$this, 'decideForFork']);
 
@@ -48,7 +48,7 @@ class TransTokenParser extends AbstractTokenParser
 
         $this->checkTransString($body, $lineno);
 
-        return new TransNode($body, $plural, $count, $notes, $lineno, $this->getTag());
+        return new TransNode($body, $plural, $count, $notes, $lineno);
     }
 
     public function decideForFork(Token $token): bool
@@ -69,13 +69,12 @@ class TransTokenParser extends AbstractTokenParser
     /**
      * @throws SyntaxError
      */
-    private function checkTransString(Node $body, mixed $lineno): void
+    private function checkTransString(Node $body, int $lineno): void
     {
-        foreach ($body as $i => $node) {
+        foreach ($body as $node) {
             if (
                 $node instanceof TextNode
-                ||
-                ($node instanceof PrintNode && $node->getNode('expr') instanceof NameExpression)
+                || ($node instanceof PrintNode && $node->getNode('expr') instanceof ContextVariable)
             ) {
                 continue;
             }

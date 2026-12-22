@@ -10,11 +10,17 @@ use Twig\TwigFilter;
 
 class TranslationExtension extends AbstractExtension
 {
+    /**
+     * @return list<TransTokenParser>
+     */
     public function getTokenParsers(): array
     {
         return [new TransTokenParser()];
     }
 
+    /**
+     * @return list<TwigFilter>
+     */
     public function getFilters(): array
     {
         return [

@@ -5,86 +5,55 @@ declare(strict_types=1);
 namespace DotTest\Twig\Laminas\View;
 
 use Dot\Twig\Laminas\View\HelperPluginManagerFactory;
+use DotTest\Twig\Fixture\InMemoryContainer;
 use Exception;
+use Laminas\View\Helper\EscapeHtml;
 use Laminas\View\HelperPluginManager;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerExceptionInterface;
-use Psr\Container\ContainerInterface;
-use Psr\Container\NotFoundExceptionInterface;
 
 class HelperPluginManagerFactoryTest extends TestCase
 {
-    private ContainerInterface|MockObject $container;
-
-    /**
-     * @throws Exception
-     * @throws \PHPUnit\Framework\MockObject\Exception
-     */
-    protected function setUp(): void
-    {
-        $this->container = $this->createMock(ContainerInterface::class);
-    }
-
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
     public function testWillNotInstantiateWithoutConfig(): void
     {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with('config')
-            ->willReturn(false);
-
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('Unable to find config');
-        (new HelperPluginManagerFactory())($this->container);
+
+        (new HelperPluginManagerFactory())(new InMemoryContainer());
     }
 
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
     public function testWillNotInstantiateWithoutViewHelpers(): void
     {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with('config')
-            ->willReturn(true);
-
-        $this->container->expects($this->once())
-            ->method('get')
-            ->with('config')
-            ->willReturn([
-                'test',
-            ]);
+        $container = new InMemoryContainer(['config' => ['test']]);
 
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('Unable to find view_helpers config');
-        (new HelperPluginManagerFactory())($this->container);
+
+        (new HelperPluginManagerFactory())($container);
     }
 
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
     public function testWillInstantiate(): void
     {
-        $this->container->expects($this->once())
-            ->method('has')
-            ->with('config')
-            ->willReturn(true);
+        $container = new InMemoryContainer(['config' => ['view_helpers' => []]]);
 
-        $this->container->expects($this->once())
-            ->method('get')
-            ->with('config')
-            ->willReturn([
-                'view_helpers' => [],
-            ]);
+        $manager = (new HelperPluginManagerFactory())($container);
 
-        $factory = (new HelperPluginManagerFactory())($this->container);
+        $this->assertSame(HelperPluginManager::class, $manager::class);
+        $this->assertTrue($manager->has(EscapeHtml::class));
+    }
 
-        $this->assertSame(HelperPluginManager::class, $factory::class);
+    public function testWillUseViewHelpersConfig(): void
+    {
+        $container = new InMemoryContainer([
+            'config' => [
+                'view_helpers' => [
+                    'aliases' => ['myEscape' => EscapeHtml::class],
+                ],
+            ],
+        ]);
+
+        $manager = (new HelperPluginManagerFactory())($container);
+
+        $this->assertTrue($manager->has('myEscape'));
+        $this->assertInstanceOf(EscapeHtml::class, $manager->get('myEscape'));
     }
 }

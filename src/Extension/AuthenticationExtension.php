@@ -17,11 +17,9 @@ class AuthenticationExtension extends AbstractExtension
         $this->authentication = $authentication;
     }
 
-    public function getName(): string
-    {
-        return 'dot-authentication';
-    }
-
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [
