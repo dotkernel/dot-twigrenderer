@@ -44,15 +44,9 @@ class TwigEnvironmentDelegator
         $phpRenderer       = new PhpRenderer();
         $phpRenderer->setHelperPluginManager($viewHelperManager);
         $environment->registerUndefinedFunctionCallback(
-            static function (string $name) use ($viewHelperManager, $phpRenderer): TwigFunction|false {
-                if (! $viewHelperManager->has($name)) {
-                    return false;
-                }
-
-                $callable = [$phpRenderer->plugin($name), '__invoke'];
-                $options  = ['is_safe' => ['html']];
-                return new TwigFunction($name, $callable, $options);
-            }
+            static fn (string $name): TwigFunction|false => $viewHelperManager->has($name)
+                ? new TwigFunction($name, [$phpRenderer->plugin($name), '__invoke'], ['is_safe' => ['html']])
+                : false
         );
 
         // Add each extension only when the container has its dependency.

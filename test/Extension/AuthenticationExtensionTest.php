@@ -16,7 +16,8 @@ use function array_map;
 
 class AuthenticationExtensionTest extends TestCase
 {
-    private const TEMPLATE = '{% if hasIdentity() %}Welcome, {{ getIdentity().username }}!{% else %}Guest{% endif %}';
+    private const string TEMPLATE = '{% if hasIdentity() %}Welcome, {{ getIdentity().username }}!'
+        . '{% else %}Guest{% endif %}';
 
     private NonPersistent $storage;
     private AuthenticationExtension $extension;

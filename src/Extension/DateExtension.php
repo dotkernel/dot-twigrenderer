@@ -20,7 +20,7 @@ use function substr;
 
 class DateExtension extends AbstractExtension
 {
-    private const UNITS = [
+    private const array UNITS = [
         'y' => 'year',
         'm' => 'month',
         'd' => 'day',
